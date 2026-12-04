@@ -1,0 +1,5 @@
+ORIVO FOOTBALL 2027 is an ADEZ TECH project concept.
+The included source code is provided as a starter implementation.
+No third-party football club, league, player, stadium, logo, music, commentary,
+or game-engine asset licenses are included. Obtain appropriate rights before
+distribution. Unity is a third-party product and is not included in this ZIP.
