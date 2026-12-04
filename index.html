@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>ORIVO FOOTBALL 2027 | ADEZ TECH</title>
+<style>
+:root{--bg:#07110d;--panel:#101c16;--lime:#a7f36b;--white:#f5f7f4}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(circle at 50% 0,#1c3526,#07110d 65%);color:var(--white);font-family:system-ui,Arial,sans-serif;overflow:hidden;touch-action:none}
+#app{height:100dvh;display:flex;flex-direction:column;max-width:1100px;margin:auto;padding:10px;gap:8px}
+header{display:flex;align-items:center;justify-content:space-between;gap:8px;background:#0c1711dd;border:1px solid #2c4735;border-radius:14px;padding:9px 13px}
+.brand{font-weight:900;letter-spacing:1.3px}.brand small{display:block;color:#9db5a2;font-size:10px;letter-spacing:2px}.score{font-weight:900;font-size:clamp(18px,4vw,28px);font-variant-numeric:tabular-nums}.score span{color:var(--lime)}
+#status{font-size:11px;color:#b7c9bb;text-align:center;min-height:14px}
+#gameWrap{position:relative;flex:1;min-height:250px;border-radius:18px;overflow:hidden;border:1px solid #355b40;box-shadow:0 15px 55px #0008;background:#174c2d}
+canvas{width:100%;height:100%;display:block}
+#overlay{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:#06110bdc;padding:20px;text-align:center}
+#overlay.hidden{display:none}.modal{max-width:440px;background:#101d15;border:1px solid #49684e;border-radius:20px;padding:24px;box-shadow:0 20px 60px #0009}
+h1{font-size:clamp(26px,6vw,42px);line-height:1;margin:0 0 8px;letter-spacing:1px}h1 b{color:var(--lime)}.sub{color:#b6c7ba;font-size:13px;line-height:1.5;margin-bottom:18px}
+button{border:0;border-radius:12px;padding:13px 18px;font-weight:850;background:var(--lime);color:#102013;font-size:14px;cursor:pointer}
+.secondary{background:#263a2b;color:#eaf3eb;border:1px solid #49634d}
+.controls{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:3px 2px 7px}
+.pad{display:grid;grid-template-columns:repeat(3,48px);grid-template-rows:repeat(2,42px);gap:4px}
+.pad button{padding:0;background:#17271d;color:#fff;border:1px solid #56705b;font-size:17px;touch-action:none}
+.pad .up{grid-column:2}.pad .left{grid-column:1;grid-row:2}.pad .down{grid-column:2;grid-row:2}.pad .right{grid-column:3;grid-row:2}
+.actions{display:flex;gap:8px;align-items:center}.actions button{width:65px;height:58px;border-radius:50%;padding:0;background:#b1f47a;border:3px solid #e4ffca}.actions .pass{background:#dce8e0;border-color:#fff}.actions .sprint{background:#e9b95c;border-color:#ffe0a2;width:54px;height:48px;font-size:11px}
+footer{font-size:10px;color:#819989;text-align:center;padding-bottom:2px}
+@media(min-width:700px){.pad{grid-template-columns:repeat(3,58px);grid-template-rows:repeat(2,48px)}.actions button{width:76px;height:68px}}
+</style>
+</head>
+<body>
+<div id="app">
+<header><div class="brand">ORIVO <span style="color:var(--lime)">FOOTBALL</span><small>2027 · ADEZ TECH</small></div><div class="score"><span id="home">0</span> — <span id="away">0</span></div><div id="clock" class="score">02:00</div></header>
+<div id="status">YOU: GREEN · OPPONENT: WHITE · FIRST TO 3 OR FULL TIME</div>
+<div id="gameWrap"><canvas id="game"></canvas><div id="overlay"><div class="modal"><h1>ORIVO <b>FOOTBALL</b><br>2027</h1><div class="sub">A playable football test build by ADEZ TECH.<br>Score goals, defend your net and beat the opponent.</div><button id="start">KICK OFF</button><p class="sub" style="margin:14px 0 0">Touch controls below · Keyboard: WASD / arrows, Space to shoot, Q to pass, Shift to sprint.</p></div></div></div>
+<div class="controls">
+<div class="pad">
+<button class="up" data-dir="up">▲</button><button class="left" data-dir="left">◀</button><button class="down" data-dir="down">▼</button><button class="right" data-dir="right">▶</button>
+</div>
+<div class="actions"><button class="sprint" id="sprint">SPRINT</button><button class="pass" id="pass">PASS</button><button id="shoot">SHOOT</button></div>
+</div>
+<footer>ORIGINAL PROTOTYPE · NOT AFFILIATED WITH OR LICENSED BY ANY FOOTBALL CLUB OR GAME PUBLISHER</footer>
+</div>
+<script>
+(()=>{
+const c=document.getElementById('game'),ctx=c.getContext('2d'),wrap=document.getElementById('gameWrap');
+const $=id=>document.getElementById(id);
+let W=900,H=520,scale=1,running=false,ended=false,time=120,score=[0,0],keys={},touch={},sprinting=false,last=0;
+const field={x:28,y:24,w:844,h:472};
+const player={x:250,y:260,vx:0,vy:0,r:13,speed:205,dir:0};
+const rival={x:650,y:260,vx:0,vy:0,r:14,speed:135};
+const mate={x:320,y:160,vx:0,vy:0,r:12};
+const ball={x:450,y:260,vx:0,vy:0,r:8};
+function resize(){let dpr=Math.min(devicePixelRatio||1,2),r=wrap.getBoundingClientRect();W=r.width;H=r.height;c.width=Math.round(W*dpr);c.height=Math.round(H*dpr);ctx.setTransform(dpr,0,0,dpr,0,0);scale=Math.min(W/900,H/520)}
+window.addEventListener('resize',resize);resize();
+function resetPositions(){player.x=250;player.y=260;rival.x=650;rival.y=260;mate.x=320;mate.y=160;ball.x=450;ball.y=260;ball.vx=ball.vy=0}
+function start(){score=[0,0];time=120;ended=false;running=true;resetPositions();$('home').textContent=0;$('away').textContent=0;$('overlay').classList.add('hidden');$('status').textContent='MATCH IN PROGRESS · GET THE BALL AND SHOOT';last=performance.now()}
+$('start').onclick=start;
+function setDir(d,v){touch[d]=v}
+document.querySelectorAll('[data-dir]').forEach(b=>{let d=b.dataset.dir;b.addEventListener('pointerdown',e=>{e.preventDefault();b.setPointerCapture(e.pointerId);setDir(d,true)});['pointerup','pointercancel','lostpointercapture'].forEach(ev=>b.addEventListener(ev,()=>setDir(d,false)))});
+window.addEventListener('keydown',e=>{keys[e.key.toLowerCase()]=true;if([' ','arrowup','arrowdown','arrowleft','arrowright'].includes(e.key.toLowerCase()))e.preventDefault();if(e.key===' '&&!e.repeat)shoot();if(e.key.toLowerCase()==='q'&&!e.repeat)pass()});
+window.addEventListener('keyup',e=>keys[e.key.toLowerCase()]=false);
+$('sprint').addEventListener('pointerdown',()=>sprinting=true);['pointerup','pointercancel','pointerleave'].forEach(ev=>$('sprint').addEventListener(ev,()=>sprinting=false));
+$('shoot').onclick=shoot;$('pass').onclick=pass;
+function direction(){let x=(keys.d||keys.arrowright?1:0)-(keys.a||keys.arrowleft?1:0)+(touch.right?1:0)-(touch.left?1:0),y=(keys.s||keys.arrowdown?1:0)-(keys.w||keys.arrowup?1:0)+(touch.down?1:0)-(touch.up?1:0);let m=Math.hypot(x,y)||1;return{x:x/m,y:y/m}}
+function kick(power,lift){let dx=ball.x-player.x,dy=ball.y-player.y,d=Math.hypot(dx,dy);if(d<45){let nx=d>1?dx/d:1,ny=d>1?dy/d:0;ball.vx+=nx*power;ball.vy+=ny*power+lift;}}
+function shoot(){if(running)kick(440,0)}function pass(){if(running)kick(280,-15)}
+function goal(team){score[team]++;$('home').textContent=score[0];$('away').textContent=score[1];resetPositions();if(score[team]>=3){finish(team===0?'YOU WIN!':'FULL TIME — OPPONENT WINS');}}
+function finish(msg){running=false;ended=true;$('status').textContent=msg;$('overlay').classList.remove('hidden');$('overlay').querySelector('h1').innerHTML=msg.includes('WIN')?'<b>'+msg+'</b>':'<b>FULL TIME</b>'; $('overlay').querySelector('.sub').textContent=`FINAL SCORE  ${score[0]} — ${score[1]}`;$('start').textContent='PLAY AGAIN'}
+function update(dt){
+if(!running)return;
+time-=dt;if(time<=0){time=0;finish(score[0]>score[1]?'YOU WIN!':score[0]<score[1]?'OPPONENT WINS':'FULL TIME — DRAW');return}
+let dir=direction(),sp=player.speed*(sprinting||keys.shift?1.45:1);player.x+=dir.x*sp*dt;player.y+=dir.y*sp*dt;player.x=Math.max(field.x+10,Math.min(field.x+field.w-10,player.x));player.y=Math.max(field.y+10,Math.min(field.y+field.h-10,player.y));if(Math.hypot(dir.x,dir.y)>.1)player.dir=Math.atan2(dir.y,dir.x);
+let rd=Math.hypot(ball.x-rival.x,ball.y-rival.y),tx=ball.x,ty=ball.y;if(rd<230){let d=Math.hypot(tx-rival.x,ty-rival.y)||1;rival.vx=(tx-rival.x)/d*rival.speed;rival.vy=(ty-rival.y)/d*rival.speed;}else{rival.vx=(560-rival.x)*.3;rival.vy=(260-rival.y)*.3}rival.x+=rival.vx*dt;rival.y+=rival.vy*dt;
+mate.x+=((player.x+65)-mate.x)*dt*.6;mate.y+=((player.y-65)-mate.y)*dt*.6;
+let pd=Math.hypot(ball.x-player.x,ball.y-player.y);if(pd<player.r+ball.r+2){let d=pd||1;ball.vx+=(ball.x-player.x)/d*90*dt;ball.vy+=(ball.y-player.y)/d*90*dt}
+let od=Math.hypot(ball.x-rival.x,ball.y-rival.y);if(od<rival.r+ball.r+2){let d=od||1;ball.vx+=(ball.x-rival.x)/d*85*dt;ball.vy+=(ball.y-rival.y)/d*85*dt;if(ball.x>field.x+field.w-90&&Math.random()<dt*1.4){ball.vx=-300;ball.vy+=(260-ball.y)*.8}}
+ball.x+=ball.vx*dt;ball.y+=ball.vy*dt;let friction=Math.pow(.986,dt*60);ball.vx*=friction;ball.vy*=friction;
+if(ball.y<field.y+ball.r){ball.y=field.y+ball.r;ball.vy=Math.abs(ball.vy)*.75}if(ball.y>field.y+field.h-ball.r){ball.y=field.y+field.h-ball.r;ball.vy=-Math.abs(ball.vy)*.75}
+let goalTop=205,goalBottom=315;
+if(ball.x<field.x+ball.r){if(ball.y>goalTop&&ball.y<goalBottom){goal(1);return}else{ball.x=field.x+ball.r;ball.vx=Math.abs(ball.vx)*.75}}
+if(ball.x>field.x+field.w-ball.r){if(ball.y>goalTop&&ball.y<goalBottom){goal(0);return}else{ball.x=field.x+field.w-ball.r;ball.vx=-Math.abs(ball.vx)*.75}}
+$('clock').textContent=`${String(Math.floor(time/60)).padStart(2,'0')}:${String(Math.floor(time%60)).padStart(2,'0')}`;
+}
+function draw(){
+ctx.clearRect(0,0,W,H);ctx.save();ctx.scale(W/900,H/520);
+ctx.fillStyle='#176037';ctx.fillRect(0,0,900,520);
+for(let i=0;i<10;i++){ctx.fillStyle=i%2?'#1b693e':'#1a6238';ctx.fillRect(28+i*84.4,24,84.4,472)}
+ctx.strokeStyle='#d8f1df';ctx.lineWidth=2;ctx.strokeRect(28,24,844,472);ctx.beginPath();ctx.moveTo(450,24);ctx.lineTo(450,496);ctx.stroke();ctx.beginPath();ctx.arc(450,260,66,0,Math.PI*2);ctx.stroke();
+ctx.strokeRect(28,160,110,200);ctx.strokeRect(762,160,110,200);ctx.strokeRect(28,205,42,110);ctx.strokeRect(830,205,42,110);
+ctx.fillStyle='#d8f1df';ctx.fillRect(0,205,28,110);ctx.fillRect(872,205,28,110);
+function dot(x,y,r,color,outline='#fff'){ctx.beginPath();ctx.arc(x,y,r,0,Math.PI*2);ctx.fillStyle=color;ctx.fill();ctx.lineWidth=2;ctx.strokeStyle=outline;ctx.stroke()}
+dot(mate.x,mate.y,mate.r,'#78db75');dot(rival.x,rival.y,rival.r,'#f2f2ed','#9da9a0');
+dot(player.x,player.y,player.r,'#b5ff76','#fff');ctx.beginPath();ctx.moveTo(player.x,player.y);ctx.lineTo(player.x+Math.cos(player.dir)*22,player.y+Math.sin(player.dir)*22);ctx.strokeStyle='#17351c';ctx.lineWidth=4;ctx.stroke();
+dot(ball.x,ball.y,ball.r,'#fff','#25332a');ctx.beginPath();ctx.moveTo(ball.x-4,ball.y-3);ctx.lineTo(ball.x+4,ball.y+3);ctx.strokeStyle='#222';ctx.lineWidth=1.5;ctx.stroke();
+ctx.restore();
+}
+function loop(now){let dt=Math.min((now-last)/1000,.04);last=now;update(dt);draw();requestAnimationFrame(loop)}
+requestAnimationFrame(loop);
+})();
+</script>
+</body></html>
